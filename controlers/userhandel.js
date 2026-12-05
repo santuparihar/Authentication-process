@@ -12,6 +12,7 @@ import { services } from "nodemailer/lib/well-known/services.js";
 import auth from "../routes/auth.routes.js";
 import { token } from "morgan";
 import strict from "assert/strict";
+import OTPverify from "../mdels/otpverify.js";
 
 async function signup(req, res) {
     console.log("signup route hits");
@@ -217,8 +218,9 @@ async function getotp(req, res) {
 
         // Save new OTP
         await Otp.create({
-            email,
+            email: email,
             otp: otpCode,
+            createdAt: new Date,
             expiresAt: new Date(Date.now() + 5 * 60 * 1000)
         });
 
@@ -236,7 +238,8 @@ async function getotp(req, res) {
             from: process.env.EMAIL_USER,
             to: email,
             subject: "Email Verification OTP",
-            text: `Your OTP is ${otpCode}. It expires in 5 minutes.`
+            text: `Hey we're from 
+            Wheely Your email verfication OTP is ${otpCode}. It expires in 5 minutes.`
         });
 
 
@@ -258,59 +261,66 @@ async function getotp(req, res) {
     }
 }
 
-async function verifyotp(req ,res){
-    try {
 
-         const {email , otp} = req.body;
+async function verifyotp(req, res) {
+      try {
 
-      if(!email || otp){
-          
-           res.status(400).json({
-               
-               message : "Both fields are requried"
+          const {email , otp}  = req.body;
+
+          if(!email || !otp){
+              
+              return res.status(401).json({
+                 message : "please enter values in both fileds"
+              });
+          }
+
+          const user = await OTPverify.findOne({email});
+
+          if(!user){
+
+            return res.status(401).json({
+                message : "Please fill the email form"
+            });
+          }
+
+          const userotp = user.otp;
+
+          if(user.expiresAt < Date.now){
+
+            await user.deleteOne();
+              return res.status(401).json({
+
+                  message : "please regenrate the OTP"
+              });
+          }
+
+          const comaprision = await bcrypt.compare(otp.toString() , userotp);
+
+          if(!comaprision){
+
+              return res.status(401).json({
+                 
+                  message : "Incorrect OTP"
+              });
+          }
+
+
+          await user.deleteOne();
+
+          return res.status(200).json({
+             message : "email verification successfull"
+          })
+        
+      } 
+      
+      catch (error) {
+        
+           return res.status(500).json({
+              message : "Internal Server error"
            });
       }
-
-      const userotp = await otp.findone({
-        email,
-        otp
-      });
-
-
-    if(!userotp){
-
-          res.status(400).json({
-
-              message : "Please enter correct otp"
-          });
-    }
-
-    if(userotp.expiresAt < Date.now()){
-
-        await otp.deleteMany({UserId : userotp._id});
-
-        return res.status(400).json({
-            message : "OTP expired"
-        });
-    }
-
-    await userotp.deleteOne({
-        UserId : userotp._id
-    })
-
-    return res.status(200).json({
-         message : "OTP successfully verified"
-    });
-
-
-        
-    } catch (error) {
-         
-        return res.status(500).json({
-            message : "internal server error"
-        });
-    }
 }
+
 
 
 async function logout(req, res) {

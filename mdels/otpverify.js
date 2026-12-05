@@ -1,22 +1,33 @@
-import mongoose from "mongoose"
-import bcrypt from "bcrypt"
-import { config } from "dotenv"
+
+import mongoose from "mongoose";
+import bcrypt from "bcrypt";
 
 const OTP = new mongoose.Schema({
-      
-       email : String,
-       otp : Number,
+    email: {
+        type: String,
+        required: true
+    },
 
-       createdAt : {
-          type : Date,
-          expiresAt : '5m',
-       }
+    otp: {
+        type: String,
+        required: true
+    },
+
+    createdAt: {
+        type: Date,
+        default: Date.now
+    },
+
+    expiresAt: {
+        type: Date,
+        required: true
+    }
 });
 
-// OTP.pre('save' , async function(){
-//    return this.otp = await bcrypt.hash(otp , 10);
-// })
+OTP.pre('save', async function () {
+    this.otp = await bcrypt.hash(this.otp, 10);
+});
 
-const OTPverify = mongoose.model('OTPverify' , OTP);
+const OTPverify = mongoose.model('OTPverify', OTP);
 
 export default OTPverify;
