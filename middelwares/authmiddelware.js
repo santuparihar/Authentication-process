@@ -1,10 +1,15 @@
 
-import jwt from "jsonwebtoken";
+import jwt, { decode } from "jsonwebtoken";
 import config from "../config/config.js";
 
 async function authMiddleware(req, res, next) {
+
+      console.log("RAW COOKIE:", req.headers.cookie);
+      console.log("PARSED COOKIE:", req.cookies);
+      console.log("TOKEN:", req.cookies?.refreshtoken);
+      
     try {
-        const token = req.cookies?.refreshtoken;
+        const token = req.cookies?.refreshToken;
 
         console.log(token);
 
@@ -21,7 +26,7 @@ async function authMiddleware(req, res, next) {
 
         req.user = decoded;
 
-        next();
+     next();
 
     } catch (error) {
 

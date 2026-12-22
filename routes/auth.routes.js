@@ -1,6 +1,9 @@
 import express from "express"
-import {signup , login , logout , rotatetoken , getotp , verifyotp } from "../controlers/userhandel.js"
-import {authMiddleware , guestonly} from "../middelwares/authmiddelware.js";
+import {signup , getlogin , login , logout , rotatetoken ,getotp , verifyotp } from "../controlers/userhandel.js"
+import {authMiddleware , guestonly } from "../middelwares/authmiddelware.js";
+import authorization from "../middelwares/authorization.js"
+import sendotp from "../middelwares/sendotp.js"
+
 
 const auth = express.Router();
 
@@ -13,7 +16,7 @@ const auth = express.Router();
 
  // for rendering the login page for the user
 
- auth.get("/login" , guestonly ,  login);
+ auth.get("/login" , authMiddleware , getlogin);
 
  // for makeing user login 
 
@@ -29,14 +32,14 @@ const auth = express.Router();
 auth.post('/genrate-otp' , authMiddleware , getotp);
  // for verfiying otp
 
- auth.post('/verify-otp' , authMiddleware ,  verifyotp);
+ auth.post('/verify-otp' , authMiddleware , sendotp ,  verifyotp);
 
 // for refreshing access token
 auth.post('/refresh-token' , rotatetoken);
 
 // for logging out
 
-auth.post('/log-out' , logout);
+auth.post('/log-out' , authMiddleware , logout);
 
 
 

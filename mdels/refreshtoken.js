@@ -20,6 +20,6 @@ const Refreshtoken = new mongoose.Schema({
     timestamps: true
 });
 
-const refreshtoken = mongoose.model('refreshtoken', Refreshtoken);
+const refreshTOKEN = mongoose.model('RefreshToken', Refreshtoken);
 
-export default refreshtoken;
+export default refreshTOKEN;

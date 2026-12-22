@@ -2,6 +2,7 @@ import express from 'express';
 import morgan from 'morgan';
 import cookieParser from 'cookie-parser';
 import authrouter from './routes/auth.routes.js';
+import access from "./routes/access.routes.js"
 
 const app = express();
 
@@ -17,7 +18,11 @@ app.use((req, res, next) => {
     next();
 });
 
-// API routes
+// API routes for user
 app.use('/api/auth', authrouter);
+
+// routes for userchanges
+
+app.use('/api/go', access);
 
 export default app;

@@ -21,6 +21,11 @@ const OTP = new mongoose.Schema({
     expiresAt: {
         type: Date,
         required: true
+    },
+
+    role:{
+        type: String,
+        default:"employee"
     }
 });
 

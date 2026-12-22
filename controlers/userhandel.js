@@ -1,7 +1,6 @@
 import express from "express"
 import user from "../mdels/user.model.js"
 import Otp from "../mdels/otpverify.js"
-import refreshtoken from "../mdels/refreshtoken.js";
 import jwt from "jsonwebtoken"
 import crypto from "crypto"
 
@@ -13,6 +12,7 @@ import auth from "../routes/auth.routes.js";
 import { token } from "morgan";
 import strict from "assert/strict";
 import OTPverify from "../mdels/otpverify.js";
+import refreshTOKEN from "../mdels/refreshtoken.js";
 
 async function signup(req, res) {
     console.log("signup route hits");
@@ -87,11 +87,12 @@ async function signup(req, res) {
 
         // sending token in the cookies
 
-        res.cookie("refreshtoken" , refreshToken , {
-             httpOnly : true,
-             secure: process.env.NODE_ENV === "production",
-             maxAge : 3 * 24 * 60 * 60 * 1000
-        })
+        res.cookie("refreshToken", refreshToken, {
+          httpOnly: true,
+        secure: false,
+        sameSite: "strict",
+         maxAge: 3 * 24 * 60 * 60 * 1000
+       });
 
         console.log(refreshToken);
 
@@ -109,24 +110,66 @@ async function signup(req, res) {
     }
 }
 
-async function login(req, res) {
-    try {
-        const { username, email, password } = req.body;
 
-        const user = await authdb.findOne({
+async function getlogin(req, res) {
+    console.log("getlogin logic hits");
+
+    const token = req.cookies?.refreshToken;
+
+    if (!token) {
+        return res.status(401).json({
+            message: "Token is missing. Please re-login."
+        });
+    }
+
+    try {
+        const decode = jwt.verify(
+            token,
+            config.refresh_secret_token
+        );
+
+        return res.status(200).json({
+            message: "User successfully logged in",
+            user: decode
+        });
+
+    } catch (error) {
+        console.log("JWT Error:", error.name, error.message);
+
+        return res.status(401).json({
+            message: "Invalid or expired refresh token"
+        });
+    }
+}
+
+
+async function login(req, res) {
+
+      console.log("login route hits");
+
+      const { username, email, password } = req.body;
+
+        console.log(username);
+
+    try {
+        
+
+        const User = await user.findOne({
             $or: [
                 ...(username ? [{ username }] : []),
                 ...(email ? [{ email }] : [])
             ]
         });
 
-        if (!user) {
+          console.log(username);
+
+        if (!User) {
             return res.status(401).json({
                 message: "Invalid credentials"
             });
         }
 
-        const isMatch = await bcrypt.compare(password, user.password);
+        const isMatch = await bcrypt.compare(password, User.password);
 
         if (!isMatch) {
             return res.status(401).json({
@@ -135,24 +178,31 @@ async function login(req, res) {
         }
 
         const accessToken = jwt.sign(
-            { userId: user._id },
-            config.access_token_secret,
+            { userId: User._id },
+            config.access_secret_token,
             { expiresIn: "15m" }
         );
 
         const refreshToken = jwt.sign(
-            { userId: user._id },
-            config.refresh_token_secret,
+            { userId: User._id },
+            config.refresh_secret_token,
             { expiresIn: "3d" }
         );
 
-        const hashedRefreshToken = await bcrypt.hash(refreshToken, 10);
+       const hashedtoken = crypto
+    .createHash("sha256")
+    .update(refreshToken)
+    .digest("hex");
+
+      console.log("all done to the hashed");
         
-        await refreshToken.create({
-            userId: user._id,
-            tokenHash: hashedRefreshToken,
+        await refreshTOKEN.create({
+            UserId: User._id,
+            tokenhash: hashedtoken,
             expiresAt: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000)
         });
+
+        console.log("all done on refreshtok");
 
 
         res.cookie("refreshToken", refreshToken, {
@@ -162,15 +212,16 @@ async function login(req, res) {
             maxAge: 3 * 24 * 60 * 60 * 1000
         });
 
+        console.log("all done");
+
         return res.status(200).json({
             message: "User successfully logged in"
         },
         accessToken);
 
     } catch (error) {
-        return res.status(500).json({
-            message: "Internal server error"
-        });
+       console.error("error" , error);
+       console.log("error 500");
     }
 }
 
@@ -203,6 +254,8 @@ async function rotatetoken(req, res) {
 
 async function getotp(req, res) {
     const { email } = req.body;
+
+    console.log("getotp route hits");
 
     if (!email) {
         return res.status(400).json({
@@ -351,8 +404,11 @@ async function logout(req, res) {
 }
 
 
+
+
 export {
     signup,
+    getlogin,
     login,
     rotatetoken,
     getotp,
